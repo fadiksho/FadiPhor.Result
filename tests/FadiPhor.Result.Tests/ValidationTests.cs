@@ -27,26 +27,26 @@ public class ValidationTests
   }
 
   [Fact]
-  public void ValidationFailure_ShouldInheritFromError()
+  public void ValidationError_ShouldInheritFromError()
   {
     // Arrange
     var issues = new[] { new ValidationIssue("Email", "Email is required") };
 
     // Act
-    var failure = new ValidationFailure(issues);
+    var failure = new ValidationError(issues);
 
     // Assert
     Assert.IsAssignableFrom<Error>(failure);
   }
 
   [Fact]
-  public void ValidationFailure_ShouldHaveFixedCodeAndMessage()
+  public void ValidationError_ShouldHaveFixedCodeAndMessage()
   {
     // Arrange
     var issues = new[] { new ValidationIssue("Email", "Email is required") };
 
     // Act
-    var failure = new ValidationFailure(issues);
+    var failure = new ValidationError(issues);
 
     // Assert
     Assert.Equal("validation.failed", failure.Code);
@@ -54,7 +54,7 @@ public class ValidationTests
   }
 
   [Fact]
-  public void ValidationFailure_ShouldExposeIssuesAsReadOnly()
+  public void ValidationError_ShouldExposeIssuesAsReadOnly()
   {
     // Arrange
     var issuesList = new List<ValidationIssue>
@@ -64,7 +64,7 @@ public class ValidationTests
     };
 
     // Act
-    var failure = new ValidationFailure(issuesList);
+    var failure = new ValidationError(issuesList);
 
     // Assert
     Assert.NotNull(failure.Issues);
@@ -73,18 +73,18 @@ public class ValidationTests
   }
 
   [Fact]
-  public void ValidationFailure_WithNullIssues_ShouldThrow()
+  public void ValidationError_WithNullIssues_ShouldThrow()
   {
     // Act & Assert
-    Assert.Throws<ArgumentNullException>(() => new ValidationFailure(null!));
+    Assert.Throws<ArgumentNullException>(() => new ValidationError(null!));
   }
 
   [Fact]
-  public void ValidationFailure_ShouldConvertImplicitlyToResult()
+  public void ValidationError_ShouldConvertImplicitlyToResult()
   {
     // Arrange
     var issues = new[] { new ValidationIssue("Email", "Email is required") };
-    var failure = new ValidationFailure(issues);
+    var failure = new ValidationError(issues);
 
     // Act
     Result<int> result = failure;
@@ -92,15 +92,15 @@ public class ValidationTests
     // Assert
     Assert.IsType<Failure<int>>(result);
     var failureResult = (Failure<int>)result;
-    Assert.IsType<ValidationFailure>(failureResult.Error);
+    Assert.IsType<ValidationError>(failureResult.Error);
   }
 
   [Fact]
-  public void ValidationFailure_InResultMatch_ShouldWork()
+  public void ValidationError_InResultMatch_ShouldWork()
   {
     // Arrange
     var issues = new[] { new ValidationIssue("Email", "Email is required") };
-    var failure = new ValidationFailure(issues);
+    var failure = new ValidationError(issues);
     Result<int> result = failure;
 
     // Act
@@ -113,20 +113,20 @@ public class ValidationTests
   }
 
   [Fact]
-  public void ValidationFailure_ShouldHaveHttpStatusCode422()
+  public void ValidationError_ShouldHaveHttpStatusCode422()
   {
     // Arrange
     var issues = new[] { new ValidationIssue("Email", "Email is required") };
 
     // Act
-    var failure = new ValidationFailure(issues);
+    var failure = new ValidationError(issues);
 
     // Assert
     Assert.Equal(422, failure.HttpStatusCode);
   }
 
   [Fact]
-  public void ValidationFailure_WithMultipleIssues_ShouldWorkCorrectly()
+  public void ValidationError_WithMultipleIssues_ShouldWorkCorrectly()
   {
     // Arrange
     var issues = new List<ValidationIssue>
@@ -138,7 +138,7 @@ public class ValidationTests
     };
 
     // Act
-    var failure = new ValidationFailure(issues);
+    var failure = new ValidationError(issues);
 
     // Assert
     Assert.Equal(4, failure.Issues.Count);

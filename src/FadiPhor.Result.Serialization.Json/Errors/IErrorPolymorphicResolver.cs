@@ -8,12 +8,12 @@ namespace FadiPhor.Result.Serialization.Json.Errors;
 /// </summary>
 /// <remarks>
 /// Implement this interface to register custom error types for polymorphic serialization.
-/// Core library error types (e.g., ValidationFailure) are automatically registered.
+/// Core library error types (e.g., ValidationError) are automatically registered.
 /// </remarks>
 public interface IErrorPolymorphicResolver
 {
   /// <summary>
-  /// Returns the derived types that this resolver contributes for polymorphic Error serialization.
+  /// Returns concrete HttpError types paired with their unique Error.Code string discriminators.
   /// </summary>
   /// <returns>A collection of <see cref="JsonDerivedType"/> instances representing derived error types.</returns>
   IEnumerable<JsonDerivedType> GetDerivedTypes();

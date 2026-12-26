@@ -82,7 +82,7 @@ public static class FadiPhorResultJsonExtensions
   /// <para>
   /// Use this overload when you have no custom <see cref="IErrorPolymorphicResolver"/>
   /// implementations and only need the built-in error types
-  /// (e.g. ValidationFailure, NotFoundError).
+  /// (e.g. ValidationError, NotFoundError).
   /// </para>
   /// <para>
   /// For assembly scanning of custom resolvers, use

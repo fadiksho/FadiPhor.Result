@@ -94,7 +94,7 @@ public static class ResultInfrastructureExtensions
   /// </param>
   /// <returns>
   /// <paramref name="successStatusCode"/> if the result is a success;
-  /// otherwise, the error's <see cref="Error.HttpStatusCode"/>.
+  /// otherwise, the error's <see cref="HttpError.HttpStatusCode"/>.
   /// </returns>
   /// <remarks>
   /// <para>Convenience method for HTTP endpoints that need to set the response status code
@@ -115,6 +115,10 @@ public static class ResultInfrastructureExtensions
     this Result result,
     int successStatusCode = 200)
   {
-    return result.TryGetError(out var error) ? error.HttpStatusCode : successStatusCode;
+    if (!result.TryGetError(out var error))
+      return successStatusCode;
+
+    return error is HttpError http ? http.HttpStatusCode
+      : throw new InvalidOperationException("A local error cannot be returned as an HTTP response.");
   }
 }

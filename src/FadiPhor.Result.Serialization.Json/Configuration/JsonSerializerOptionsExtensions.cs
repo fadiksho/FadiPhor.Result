@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using FadiPhor.Result.Serialization.Json.Converters;
 using FadiPhor.Result.Serialization.Json.Errors;
@@ -19,51 +18,33 @@ public static class JsonSerializerOptionsExtensions
   /// <param name="resolvers">A collection of custom error type resolvers for polymorphic Error serialization.</param>
   /// <returns>The configured <see cref="JsonSerializerOptions"/> instance for fluent chaining.</returns>
   /// <remarks>
-  /// Core library error types (e.g., ValidationFailure) are automatically registered.
+  /// Core library error types (e.g., ValidationError) are automatically registered.
   /// Custom error types require a resolver implementing <see cref="IErrorPolymorphicResolver"/>.
   /// </remarks>
   public static JsonSerializerOptions AddResultSerialization(
     this JsonSerializerOptions options,
     IEnumerable<IErrorPolymorphicResolver> resolvers)
   {
-    // Add the Result converter factory
+    var types = resolvers.Append(new DefaultErrorPolymorphicResolver())
+      .SelectMany(resolver => resolver.GetDerivedTypes());
+    options.Converters.Add(new ErrorJsonConverter(types));
     options.Converters.Add(new ResultJsonConverterFactory());
 
-    // Collect all resolvers: custom resolvers + default resolver
-    var allResolvers = resolvers.Append(new DefaultErrorPolymorphicResolver()).ToList();
-
-    // Build type info resolver with centralized polymorphism configuration
-    var resultResolver = new DefaultJsonTypeInfoResolver();
-
-    resultResolver.Modifiers.Add(typeInfo =>
+    // Keep the wire identity and status independent of the caller's property naming policy.
+    var resolver = options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver();
+    options.TypeInfoResolver = resolver.WithAddedModifier(info =>
     {
-      if (typeInfo.Type != typeof(Error))
+      if (!typeof(HttpError).IsAssignableFrom(info.Type))
         return;
 
-      var opts = typeInfo.PolymorphismOptions ??= new JsonPolymorphismOptions
+      foreach (var property in info.Properties)
       {
-        TypeDiscriminatorPropertyName = "$type",
-        IgnoreUnrecognizedTypeDiscriminators = false,
-        UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FailSerialization,
-      };
-
-      foreach (var resolver in allResolvers)
-        foreach (var derived in resolver.GetDerivedTypes())
-          opts.DerivedTypes.Add(derived);
+        if (property.AttributeProvider is not System.Reflection.PropertyInfo member)
+          continue;
+        if (member.DeclaringType == typeof(Error) || member.DeclaringType == typeof(HttpError))
+          property.Name = JsonNamingPolicy.CamelCase.ConvertName(member.Name);
+      }
     });
-
-    // Preserve existing resolver if present, otherwise use the new one
-    if (options.TypeInfoResolver != null)
-    {
-      // Combine existing resolver with the result resolver
-      // Consumer resolver runs first to maintain expected behavior
-      options.TypeInfoResolver = JsonTypeInfoResolver.Combine(options.TypeInfoResolver, resultResolver);
-    }
-    else
-    {
-      options.TypeInfoResolver = resultResolver;
-    }
-
     return options;
   }
 

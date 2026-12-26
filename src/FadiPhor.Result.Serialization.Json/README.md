@@ -35,7 +35,7 @@ var options = new JsonSerializerOptions
     PropertyNamingPolicy = JsonNamingPolicy.CamelCase
 };
 
-// No custom errors — core types (ValidationFailure) are registered automatically.
+// No custom errors — core types (ValidationError) are registered automatically.
 options.AddResultSerialization();
 
 // With custom error types:
@@ -54,7 +54,7 @@ For applications using DI that need `Result<T>` serialization **without** the fu
 ```csharp
 using FadiPhor.Result.Serialization.Json;
 
-// Built-in error types only (ValidationFailure, NotFoundError, etc.)
+// Built-in error types only (ValidationError, NotFoundError, etc.)
 services.AddResultSerialization();
 
 // With custom error resolver auto-discovery from assemblies:
@@ -116,7 +116,6 @@ Property order is fixed: `kind` first, then `value`.
 {
   "kind": "Failure",
   "error": {
-    "$type": "NotFoundError",
     "code": "not_found",
     "message": "User 42 was not found.",
     "httpStatusCode": 404
@@ -124,15 +123,14 @@ Property order is fixed: `kind` first, then `value`.
 }
 ```
 
-Property order: `kind` first, then `error`. The `$type` discriminator identifies the `Error` subtype.
+Property order: `kind` first, then `error`. The stable `code` identifies the concrete HTTP error.
 
-### Failure (ValidationFailure)
+### Failure (ValidationError)
 
 ```json
 {
   "kind": "Failure",
   "error": {
-    "$type": "ValidationFailure",
     "code": "validation.failed",
     "message": "Validation failed.",
     "httpStatusCode": 422,
@@ -140,11 +138,13 @@ Property order: `kind` first, then `error`. The `$type` discriminator identifies
       {
         "identifier": "Email",
         "message": "Email is required",
+        "code": "required",
         "severity": 0
       },
       {
         "identifier": "Age",
         "message": "Must be 18 or older",
+        "code": "minimum_age",
         "severity": 0
       }
     ]
@@ -152,7 +152,7 @@ Property order: `kind` first, then `error`. The `$type` discriminator identifies
 }
 ```
 
-`ValidationFailure` is registered automatically. No resolver needed.
+`ValidationError` is registered automatically. No resolver needed.
 
 ### Success with Unit
 
@@ -167,64 +167,29 @@ Property order: `kind` first, then `error`. The `$type` discriminator identifies
 
 ## Polymorphic Error Resolution
 
-Errors are serialized through `System.Text.Json` polymorphism. The discriminator property is `$type`. Each `Error` subtype must be registered with a resolver.
+The `code` property selects a registered `HttpError` subtype. Renaming a CLR type preserves the wire contract when its code is unchanged. Register each type and code exactly once. Unknown codes, local errors and contradictory HTTP statuses fail serialization or deserialization with `JsonException`. Duplicate registrations fail at configuration time.
 
-All resolvers are **declarative** — they return the derived types they contribute via `GetDerivedTypes()`. `AddResultSerialization` aggregates every resolver's types into a single `JsonPolymorphismOptions` instance. This means:
-
-- Resolver registration order does not matter.
-- Resolvers cannot overwrite each other.
-- Adding a new resolver is safe — just implement `GetDerivedTypes()`.
-
-### Default behavior
-
-`AddResultSerialization` automatically registers the following core error types. You do not need to include them in your resolver:
-
-- `ValidationFailure`
-- `NotFoundError`
-- `UnauthenticatedError`
-- `UnauthorizedError`
-- `ConflictError`
-- `UnexpectedError`
-
-### Custom errors
-
-Define your error types and implement `IErrorPolymorphicResolver`:
+The JSON package automatically registers every built-in HTTP error. For application errors, use a shared constant for both the constructor and resolver.
 
 ```csharp
+using FadiPhor.Result;
 using FadiPhor.Result.Serialization.Json.Errors;
+using System.Text.Json.Serialization.Metadata;
 
-public record InsufficientFundsError(decimal Required, decimal Available) : Error("insufficient_funds")
+public sealed record PlanInUseError()
+    : HttpError(PlanInUseError.ErrorCode, 409, "Unassign the plan before deleting it.")
 {
-    public override int HttpStatusCode => 402;
-    public override string? Message => $"Required {Required:C} but only {Available:C} available";
+    public const string ErrorCode = "plans.in_use";
 }
 
-public record RateLimitedError(int RetryAfterSeconds) : Error("rate_limited")
-{
-    public override int HttpStatusCode => 429;
-    public override string? Message => $"Rate limited. Retry after {RetryAfterSeconds}s";
-}
-
-public class MyErrorResolver : IErrorPolymorphicResolver
+public sealed class MyErrorResolver : IErrorPolymorphicResolver
 {
     public IEnumerable<JsonDerivedType> GetDerivedTypes()
     {
-        yield return new JsonDerivedType(typeof(InsufficientFundsError), nameof(InsufficientFundsError));
-        yield return new JsonDerivedType(typeof(RateLimitedError), nameof(RateLimitedError));
+        yield return new(typeof(PlanInUseError), PlanInUseError.ErrorCode);
     }
 }
 ```
-
-Register the resolver:
-
-```csharp
-var options = new JsonSerializerOptions()
-    .AddResultSerialization(new MyErrorResolver());
-```
-
-All derived types from all resolvers — including the built-in core types (`ValidationFailure`, `NotFoundError`, `UnauthenticatedError`, `UnauthorizedError`, `ConflictError`, `UnexpectedError`) — are merged into a single configuration automatically.
-
----
 
 ## Round-Trip Example
 
@@ -246,7 +211,7 @@ var deserialized = JsonSerializer.Deserialize<Result<int>>(json, options);
 // Failure round-trip
 Result<int> failure = new NotFoundError("item/7 was not found");
 var failureJson = JsonSerializer.Serialize(failure, options);
-// {"kind":"Failure","error":{"$type":"NotFoundError","code":"not_found","message":"item/7 was not found","httpStatusCode":404}}
+// {"kind":"Failure","error":{"code":"not_found","message":"item/7 was not found","httpStatusCode":404}}
 
 var restored = JsonSerializer.Deserialize<Result<int>>(failureJson, options);
 // restored is Failure<int> { Error = NotFoundError { Message = "item/7 was not found" } }
@@ -301,5 +266,5 @@ The library registers its own `JsonSerializerOptions` instance wrapped in `FadiP
 ## Structural Notes
 
 - The JSON shape reflects the current binary union (`Success` / `Failure`). If new union states are added to the core, the converter must be updated to handle them.
-- Changes to property names (`kind`, `value`, `error`, `$type`) or structure are contract-breaking.
+- Changes to property names (`kind`, `value`, `error`, `code`, `httpStatusCode`) or structure are contract-breaking.
 - Deserialization is strict: missing `kind`, unknown `kind` values, or missing `value`/`error` properties throw `JsonException`.

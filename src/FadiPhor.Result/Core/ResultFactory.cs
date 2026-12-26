@@ -13,7 +13,7 @@ namespace FadiPhor.Result;
 /// var result = ResultFactory.Success(42);
 /// 
 /// // Explicit failure
-/// var error = new NotFoundError("user.not_found", "User not found");
+/// var error = new NotFoundError("User not found");
 /// var result = ResultFactory.Failure&lt;User&gt;(error);
 /// </code>
 /// </remarks>

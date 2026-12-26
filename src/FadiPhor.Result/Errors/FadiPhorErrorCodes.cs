@@ -1,41 +1,38 @@
 namespace FadiPhor.Result;
 
-/// <summary>
-/// Contains the error codes used by all built-in <see cref="Error"/> types in the FadiPhor.Result library.
-/// </summary>
-/// <remarks>
-/// Use these constants for programmatic error handling (e.g. matching on <see cref="Error.Code"/>)
-/// without relying on magic strings.
-/// </remarks>
+/// <summary>Stable identifiers for built-in HTTP errors.</summary>
 public static class FadiPhorErrorCodes
 {
-  /// <summary>
-  /// Error code for <see cref="ValidationFailure"/>.
-  /// </summary>
-  public const string ValidationFailed = "validation.failed";
+  /// <summary>Code for <see cref="BadRequestError"/>.</summary>
+  public const string BadRequest = "bad_request";
 
-  /// <summary>
-  /// Error code for <see cref="NotFoundError"/>.
-  /// </summary>
-  public const string NotFound = "not_found";
-
-  /// <summary>
-  /// Error code for <see cref="UnauthenticatedError"/>.
-  /// </summary>
+  /// <summary>Code for <see cref="UnauthenticatedError"/>.</summary>
   public const string Unauthenticated = "unauthenticated";
 
-  /// <summary>
-  /// Error code for <see cref="UnauthorizedError"/>.
-  /// </summary>
-  public const string Unauthorized = "unauthorized";
+  /// <summary>Code for <see cref="ForbiddenError"/>.</summary>
+  public const string Forbidden = "forbidden";
 
-  /// <summary>
-  /// Error code for <see cref="ConflictError"/>.
-  /// </summary>
+  /// <summary>Code for <see cref="NotFoundError"/>.</summary>
+  public const string NotFound = "not_found";
+
+  /// <summary>Code for <see cref="ConflictError"/>.</summary>
   public const string Conflict = "conflict";
 
-  /// <summary>
-  /// Error code for <see cref="UnexpectedError"/>.
-  /// </summary>
-  public const string Unexpected = "unexpected";
+  /// <summary>Code for <see cref="PayloadTooLargeError"/>.</summary>
+  public const string PayloadTooLarge = "payload_too_large";
+
+  /// <summary>Code for <see cref="UnsupportedMediaTypeError"/>.</summary>
+  public const string UnsupportedMediaType = "unsupported_media_type";
+
+  /// <summary>Code for <see cref="ValidationError"/>.</summary>
+  public const string ValidationFailed = "validation.failed";
+
+  /// <summary>Code for <see cref="RateLimitedError"/>.</summary>
+  public const string RateLimited = "rate_limited";
+
+  /// <summary>Code for <see cref="InternalServerError"/>.</summary>
+  public const string InternalServer = "internal_server";
+
+  /// <summary>Code for <see cref="ServiceUnavailableError"/>.</summary>
+  public const string ServiceUnavailable = "service_unavailable";
 }
