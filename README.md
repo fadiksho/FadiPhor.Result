@@ -1,6 +1,6 @@
 # FadiPhor.Result
 [![Build](https://github.com/fadiksho/FadiPhor.Result/actions/workflows/ci.yml/badge.svg)](https://github.com/fadiksho/FadiPhor.Result/actions/workflows/ci.yml)
-[![Publish](https://github.com/fadiksho/FadiPhor.Result/actions/workflows/publish.yml/badge.svg)](https://github.com/fadiksho/FadiPhor.Result/actions/workflows/publish.yml)
+[![Publish](https://github.com/fadiksho/FadiPhor.Result/actions/workflows/publish.yaml/badge.svg)](https://github.com/fadiksho/FadiPhor.Result/actions/workflows/publish.yaml)
 [![NuGet](https://img.shields.io/nuget/v/FadiPhor.Result.svg)](https://www.nuget.org/packages/FadiPhor.Result)
 
 This repository contains two packages:
@@ -67,9 +67,9 @@ The design allows introducing additional union states (e.g. `PartialSuccess<T>`)
 
 ## Publishing
 
-A push of a version tag such as `v0.1.0-preview` runs [Publish](.github/workflows/publish.yml). MinVer takes the version from the tag. The workflow tests the tagged commit and checks both package filenames before requesting a short-lived publishing key.
+A push of a version tag such as `v0.1.0-preview` runs [Publish](.github/workflows/publish.yaml). MinVer takes the version from the tag. The workflow tests the tagged commit and checks both package filenames before requesting a short-lived publishing key.
 
-Configure [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) for the GitHub repository `fadiksho/FadiPhor.Result`, workflow file `publish.yml`, with the environment field empty. Grant push access for new versions of these existing packages, one ID per line.
+Configure [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) for the GitHub repository `fadiksho/FadiPhor.Result`, workflow file `publish.yaml`, with the environment field empty. Grant push access for new versions of these existing packages, one ID per line.
 
 ```text
 FadiPhor.Result
