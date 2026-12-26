@@ -8,7 +8,7 @@ namespace FadiPhor.Result.Serialization.Json.Tests;
 public class ValidationSerializationTests
 {
   [Fact]
-  public void ValidationFailure_RoundTrip_ShouldPreserveStructure()
+  public void ValidationError_RoundTrip_ShouldPreserveStructure()
   {
     // Arrange
     var issues = new List<ValidationIssue>
@@ -16,7 +16,7 @@ public class ValidationSerializationTests
       new("Email", "Email is required"),
       new("Password", "Password too short", ValidationSeverity.Error)
     };
-    var failure = new ValidationFailure(issues);
+    var failure = new ValidationError(issues);
     Result<int> result = failure;
 
     var options = CreateSerializerOptions();
@@ -27,7 +27,6 @@ public class ValidationSerializationTests
 
     // Assert - verify JSON structure
     Assert.Contains("\"kind\":\"Failure\"", json);
-    Assert.Contains("\"$type\":\"ValidationFailure\"", json);
     Assert.Contains("\"code\":\"validation.failed\"", json);
     Assert.Contains("\"message\":\"Validation failed.\"", json);
     Assert.Contains("\"issues\":", json);
@@ -37,21 +36,21 @@ public class ValidationSerializationTests
     Assert.NotNull(deserialized);
     Assert.IsType<Failure<int>>(deserialized);
     var deserializedFailure = (Failure<int>)deserialized;
-    Assert.IsType<ValidationFailure>(deserializedFailure.Error);
-    var validationFailure = (ValidationFailure)deserializedFailure.Error;
+    Assert.IsType<ValidationError>(deserializedFailure.Error);
+    var validationFailure = (ValidationError)deserializedFailure.Error;
     Assert.Equal(2, validationFailure.Issues.Count);
   }
 
   [Fact]
-  public void ValidationFailure_WithCustomResolver_ShouldWorkTogether()
+  public void ValidationError_WithCustomResolver_ShouldWorkTogether()
   {
     // Arrange - custom error type
-    var customError = new CustomTestError("custom.error");
+    var customError = new CustomTestError();
     Result<int> customResult = customError;
 
     // Arrange - validation failure
     var issues = new[] { new ValidationIssue("Email", "Email is required") };
-    var validationFailure = new ValidationFailure(issues);
+    var validationFailure = new ValidationError(issues);
     Result<string> validationResult = validationFailure;
 
     var options = new JsonSerializerOptions
@@ -65,8 +64,8 @@ public class ValidationSerializationTests
     var validationJson = JsonSerializer.Serialize(validationResult, options);
 
     // Assert - both core and custom errors should serialize
-    Assert.Contains("\"$type\":\"CustomTestError\"", customJson);
-    Assert.Contains("\"$type\":\"ValidationFailure\"", validationJson);
+    Assert.Contains("\"code\":\"custom.error\"", customJson);
+    Assert.Contains("\"code\":\"validation.failed\"", validationJson);
 
     // Verify deserialization works for both
     var deserializedCustom = JsonSerializer.Deserialize<Result<int>>(customJson, options);
@@ -79,16 +78,13 @@ public class ValidationSerializationTests
   }
 
   // Test custom error type
-  private record CustomTestError(string Code) : Error(Code)
-  {
-    public override int HttpStatusCode => 500;
-  }
+  private record CustomTestError() : HttpError("custom.error", 500, "Test failure.");
 
   private class CustomErrorResolver : IErrorPolymorphicResolver
   {
     public IEnumerable<JsonDerivedType> GetDerivedTypes()
     {
-      yield return new JsonDerivedType(typeof(CustomTestError), nameof(CustomTestError));
+      yield return new JsonDerivedType(typeof(CustomTestError), "custom.error");
     }
   }
 

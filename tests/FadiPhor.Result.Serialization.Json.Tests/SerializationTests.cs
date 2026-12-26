@@ -7,32 +7,8 @@ namespace FadiPhor.Result.Serialization.Json.Tests;
 
 public class SerializationTests
 {
-  // Test error classes
-  private record TestError : Error
-  {
-    public TestError(string code, string? message = null) : base(code)
-    {
-      MessageInternal = message;
-    }
-
-    private string? MessageInternal { get; init; }
-    public override string? Message => MessageInternal;
-    public override int HttpStatusCode => 500;
-  }
-
-  private record ValidationError : Error
-  {
-    public ValidationError(string code, string[] fields, string? message = null) : base(code)
-    {
-      Fields = fields;
-      MessageInternal = message;
-    }
-
-    public string[] Fields { get; init; }
-    private string? MessageInternal { get; init; }
-    public override string? Message => MessageInternal;
-    public override int HttpStatusCode => 422;
-  }
+  private record TestError() : HttpError("test.failed", 500, "Validation failed");
+  private record FieldError(string[] Fields) : HttpError("test.fields", 422, "Validation failed");
 
   // Test data class for complex object serialization
   private record User(int Id, string Name);
@@ -42,8 +18,8 @@ public class SerializationTests
   {
     public IEnumerable<JsonDerivedType> GetDerivedTypes()
     {
-      yield return new JsonDerivedType(typeof(TestError), nameof(TestError));
-      yield return new JsonDerivedType(typeof(ValidationError), nameof(ValidationError));
+      yield return new JsonDerivedType(typeof(TestError), "test.failed");
+      yield return new JsonDerivedType(typeof(FieldError), "test.fields");
     }
   }
 
@@ -83,7 +59,7 @@ public class SerializationTests
   public void RoundTrip_Failure_ShouldPreserveError()
   {
     // Arrange
-    var error = new TestError("validation.failed", "Validation failed");
+    var error = new TestError();
     var original = ResultFactory.Failure<string>(error);
     var options = CreateOptions();
 
@@ -94,14 +70,13 @@ public class SerializationTests
     // Assert - verify JSON structure
     Assert.Contains("\"kind\":\"Failure\"", json);
     Assert.Contains("\"error\":", json);
-    Assert.Contains("\"$type\":\"TestError\"", json);
-    Assert.Contains("\"code\":\"validation.failed\"", json);
+    Assert.Contains("\"code\":\"test.failed\"", json);
 
     // Assert - verify deserialization
     Assert.NotNull(deserialized);
     Assert.IsType<Failure<string>>(deserialized);
     var failure = (Failure<string>)deserialized;
-    Assert.Equal("validation.failed", failure.Error.Code);
+    Assert.Equal("test.failed", failure.Error.Code);
     Assert.Equal("Validation failed", failure.Error.Message);
   }
 
@@ -109,7 +84,7 @@ public class SerializationTests
   public void Serialize_PolymorphicError_ShouldIncludeTypeDiscriminator()
   {
     // Arrange
-    var error = new ValidationError("validation.failed", ["email", "password"], "Validation failed");
+    var error = new FieldError(["email", "password"]);
     var result = ResultFactory.Failure<int>(error);
     var options = CreateOptions();
 
@@ -117,7 +92,7 @@ public class SerializationTests
     var json = JsonSerializer.Serialize(result, options);
 
     // Assert
-    Assert.Contains("\"$type\":\"ValidationError\"", json);
+    Assert.Contains("\"code\":\"test.fields\"", json);
     Assert.Contains("\"fields\":[\"email\",\"password\"]", json);
   }
 
@@ -125,7 +100,7 @@ public class SerializationTests
   public void Deserialize_PolymorphicError_ShouldRestoreCorrectType()
   {
     // Arrange
-    var json = "{\"kind\":\"Failure\",\"error\":{\"$type\":\"ValidationError\",\"code\":\"validation.failed\",\"message\":\"Validation failed\",\"fields\":[\"email\",\"password\"]}}";
+    var json = "{\"kind\":\"Failure\",\"error\":{\"code\":\"test.fields\",\"httpStatusCode\":422,\"message\":\"Validation failed\",\"fields\":[\"email\",\"password\"]}}";
     var options = CreateOptions();
 
     // Act
@@ -135,8 +110,8 @@ public class SerializationTests
     Assert.NotNull(result);
     Assert.IsType<Failure<int>>(result);
     var failure = (Failure<int>)result;
-    Assert.IsType<ValidationError>(failure.Error);
-    var validationError = (ValidationError)failure.Error;
+    Assert.IsType<FieldError>(failure.Error);
+    var validationError = (FieldError)failure.Error;
     Assert.Equal(["email", "password"], validationError.Fields);
   }
 

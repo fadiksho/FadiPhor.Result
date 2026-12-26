@@ -3,29 +3,9 @@ namespace FadiPhor.Result.Tests;
 public class ExtensionTests
 {
   // Test helper error classes
-  private record TestError : Error
-  {
-    public TestError(string code, string? message = null) : base(code)
-    {
-      MessageInternal = message;
-    }
+  private record TestError(string Id, string Text = "Test error") : Error(Id, Text);
 
-    private string? MessageInternal { get; init; }
-    public override string? Message => MessageInternal;
-    public override int HttpStatusCode => 500;
-  }
-
-  private record ValidationError : Error
-  {
-    public ValidationError(string code, string? message = null) : base(code)
-    {
-      MessageInternal = message;
-    }
-
-    private string? MessageInternal { get; init; }
-    public override string? Message => MessageInternal;
-    public override int HttpStatusCode => 422;
-  }
+  private record ValidationError(string Id, string Text = "Test error") : Error(Id, Text);
 
   #region IsSuccess and IsFailure Tests
 

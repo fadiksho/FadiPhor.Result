@@ -21,9 +21,9 @@ public class FadiPhorErrorCodesTests
   }
 
   [Fact]
-  public void Unauthorized_ShouldHaveExpectedValue()
+  public void Forbidden_ShouldHaveExpectedValue()
   {
-    Assert.Equal("unauthorized", FadiPhorErrorCodes.Unauthorized);
+    Assert.Equal("forbidden", FadiPhorErrorCodes.Forbidden);
   }
 
   [Fact]
@@ -33,15 +33,15 @@ public class FadiPhorErrorCodesTests
   }
 
   [Fact]
-  public void Unexpected_ShouldHaveExpectedValue()
+  public void InternalServer_ShouldHaveExpectedValue()
   {
-    Assert.Equal("unexpected", FadiPhorErrorCodes.Unexpected);
+    Assert.Equal("internal_server", FadiPhorErrorCodes.InternalServer);
   }
 
   [Fact]
-  public void ValidationFailure_Code_ShouldMatchConstant()
+  public void ValidationError_Code_ShouldMatchConstant()
   {
-    var error = new ValidationFailure(new[] { new ValidationIssue("X", "msg") });
+    var error = new ValidationError(new[] { new ValidationIssue("X", "msg") });
     Assert.Equal(FadiPhorErrorCodes.ValidationFailed, error.Code);
   }
 
@@ -58,9 +58,9 @@ public class FadiPhorErrorCodesTests
   }
 
   [Fact]
-  public void UnauthorizedError_Code_ShouldMatchConstant()
+  public void ForbiddenError_Code_ShouldMatchConstant()
   {
-    Assert.Equal(FadiPhorErrorCodes.Unauthorized, new UnauthorizedError().Code);
+    Assert.Equal(FadiPhorErrorCodes.Forbidden, new ForbiddenError().Code);
   }
 
   [Fact]
@@ -70,8 +70,8 @@ public class FadiPhorErrorCodesTests
   }
 
   [Fact]
-  public void UnexpectedError_Code_ShouldMatchConstant()
+  public void InternalServerError_Code_ShouldMatchConstant()
   {
-    Assert.Equal(FadiPhorErrorCodes.Unexpected, new UnexpectedError().Code);
+    Assert.Equal(FadiPhorErrorCodes.InternalServer, new InternalServerError().Code);
   }
 }

@@ -2,10 +2,15 @@ namespace FadiPhor.Result.Tests;
 
 public class InfrastructureTests
 {
-  private record NotFoundError(string Id) : Error("not_found")
+  private record NotFoundError(string Id) : HttpError("not_found", 404, $"{Id} not found");
+
+  private record LocalError() : Error("local.error", "Device unavailable.");
+
+  [Fact]
+  public void LocalErrorsCannotSupplyAnHttpStatus()
   {
-    public override string? Message => $"{Id} not found";
-    public override int HttpStatusCode => 404;
+    Result<int> result = new LocalError();
+    Assert.Throws<InvalidOperationException>(() => result.GetHttpStatusCode());
   }
 
   [Fact]

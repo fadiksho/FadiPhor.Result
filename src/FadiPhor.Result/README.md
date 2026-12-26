@@ -13,114 +13,46 @@ All types are records (immutable). `T` is constrained to `notnull`.
 
 ## Error Model
 
-`Error` is an abstract record with a required `Code` (string), an optional `Message`, and an abstract `HttpStatusCode`:
+Derive local errors from `Error(code, message)` and API errors from `HttpError(code, httpStatusCode, message)`. Use a fixed machine-readable code and a display-safe message. Register custom HTTP types by code with the JSON package.
 
 ```csharp
-public abstract record Error(string Code)
-{
-    public virtual string? Message => null;
-    public abstract int HttpStatusCode { get; }
-}
+public sealed record DeviceStorageError()
+    : Error("client.storage_failed", "Unable to save on this device.");
+
+public sealed record PlanInUseError()
+    : HttpError("plans.in_use", 409, "Unassign the plan before deleting it.");
 ```
 
-Every error must declare its HTTP status code. This allows infrastructure code (middleware, filters, etc.) to map any error to the correct HTTP response without pattern-matching on concrete types.
+### Built-in errors
 
-Define domain errors by inheriting from `Error`:
-
-```csharp
-public record InsufficientFundsError(decimal Required, decimal Available) : Error("insufficient_funds")
-{
-    public override int HttpStatusCode => 402;
-    public override string? Message => $"Required {Required:C} but only {Available:C} available";
-}
-```
-
-### ValidationFailure
-
-A built-in `Error` subtype for returning multiple validation issues:
-
-```csharp
-var issues = new List<ValidationIssue>
-{
-    new("Email", "Email is required"),
-    new("Age", "Must be 18 or older"),
-    new("Name", "Name is unusually short", ValidationSeverity.Warning)
-};
-
-return new ValidationFailure(issues);
-```
-
-`ValidationFailure` always has `Code = "validation.failed"`. Each `ValidationIssue` carries an `Identifier`, `Message`, and `Severity` (defaults to `ValidationSeverity.Error`).
-
-`ValidationSeverity` values: `Error`, `Warning`, `Info`.
-
-### Built-in Error Types
-
-The library ships with common error types that cover the most frequent failure scenarios. Each has a fixed `Code`, `HttpStatusCode`, and an optional custom `Message`:
-
-| Type | Code | HttpStatusCode | Default Message |
+| Type | Code | HTTP | Default message |
 |---|---|---|---|
-| `NotFoundError` | `"not_found"` | `404` | `"The requested resource was not found."` |
-| `UnauthenticatedError` | `"unauthenticated"` | `401` | `"Authentication is required."` |
-| `UnauthorizedError` | `"unauthorized"` | `403` | `"You do not have permission to perform this action."` |
-| `ConflictError` | `"conflict"` | `409` | `"The request conflicts with the current state of the resource."` |
-| `UnexpectedError` | `"unexpected"` | `500` | `"An unexpected error occurred."` |
-| `ValidationFailure` | `"validation.failed"` | `422` | `null` |
+| `BadRequestError` | `bad_request` | 400 | The request is malformed. |
+| `UnauthenticatedError` | `unauthenticated` | 401 | Authentication is required. |
+| `ForbiddenError` | `forbidden` | 403 | You do not have permission to perform this action. |
+| `NotFoundError` | `not_found` | 404 | The requested resource was not found. |
+| `ConflictError` | `conflict` | 409 | The request conflicts with the current state of the resource. |
+| `PayloadTooLargeError` | `payload_too_large` | 413 | The request body is too large. |
+| `UnsupportedMediaTypeError` | `unsupported_media_type` | 415 | The request content type or encoding is unsupported. |
+| `ValidationError` | `validation.failed` | 422 | Validation failed. |
+| `RateLimitedError` | `rate_limited` | 429 | Too many requests. Please try again later. |
+| `InternalServerError` | `internal_server` | 500 | The server could not complete the request. |
+| `ServiceUnavailableError` | `service_unavailable` | 503 | The service is temporarily unavailable. Please try again later. |
 
-Use with a default message:
+All built-in codes are available on `FadiPhorErrorCodes`. Use `RateLimitedError(retryAfterSeconds: 30)` when the retry interval is known. The default interval is null. Keep internal diagnostics in server logs.
 
-```csharp
-return new NotFoundError();
-```
+### Validation
 
-Or provide a custom diagnostic message:
-
-```csharp
-return new NotFoundError($"User {userId} was not found.");
-return new UnauthenticatedError("Token has expired.");
-return new UnauthorizedError("Admin role required.");
-return new ConflictError("Duplicate email address.");
-```
-
-Use `HttpStatusCode` for generic error-to-response mapping without pattern-matching:
+Supply one or more issues. Each issue records the field path (empty for the whole object), message, severity and rule code. Severity defaults to `Error`, with `Warning` and `Info` also available. The default code is `invalid`.
 
 ```csharp
-return result.Match(
-    onSuccess: user => Ok(user),
-    onFailure: error => StatusCode(error.HttpStatusCode, new { error.Code, error.Message })
-);
+return new ValidationError([
+    new ValidationIssue("Email", "Enter an email address.", Code: "required"),
+    new ValidationIssue("Name", "Use up to 64 characters.", Code: "too_long")
+]);
 ```
 
-Or pattern-match across error types for fine-grained control:
-
-```csharp
-return result.Match(
-    onSuccess: user => Ok(user),
-    onFailure: error => error switch
-    {
-        ValidationFailure vf => BadRequest(new { vf.Issues }),
-        NotFoundError => NotFound(),
-        UnauthenticatedError => Unauthorized(),
-        UnauthorizedError => Forbid(),
-        ConflictError => Conflict(),
-        UnexpectedError => StatusCode(500),
-        _ => Problem(detail: error.Code)
-    }
-);
-```
-
-### Error Codes
-
-All built-in error codes are available as constants on `FadiPhorErrorCodes`:
-
-```csharp
-if (error.Code == FadiPhorErrorCodes.NotFound)
-{
-    // handle not found
-}
-```
-
-Available constants: `ValidationFailed`, `NotFound`, `Unauthenticated`, `Unauthorized`, `Conflict`, `Unexpected`.
+Use a conflict for a valid operation prevented by current resource state, such as deleting an assigned plan.
 
 ### Unit
 
@@ -198,7 +130,7 @@ Validates a success value against a predicate. Returns the original result if th
 var result = GetUser(id)
     .Ensure(
         user => user.IsActive,
-        () => new Error("user.inactive"));
+        () => new ForbiddenError("This account is inactive."));
 ```
 
 If the result is already a failure, `Ensure` passes it through unchanged.
@@ -265,7 +197,7 @@ return result.Match(
     onFailure: error => error switch
     {
         NotFoundError => NotFound(),
-        ValidationFailure vf => BadRequest(new { vf.Issues }),
+        ValidationError vf => UnprocessableEntity(new { vf.Issues }),
         _ => Problem(detail: error.Code)
     }
 );
@@ -287,7 +219,7 @@ public async Task<Result<OrderConfirmation>> PlaceOrder(PlaceOrderRequest reques
 }
 ```
 
-If `ValidateRequest` returns a `ValidationFailure`, none of the subsequent steps execute. If `ChargePaymentAsync` fails, the error propagates and `OrderConfirmation` is never created.
+If `ValidateRequest` returns a `ValidationError`, none of the subsequent steps execute. If `ChargePaymentAsync` fails, the error propagates and `OrderConfirmation` is never created.
 
 ---
 
@@ -330,7 +262,7 @@ if (response is Result result)
 
 ### GetHttpStatusCode
 
-Returns the HTTP status code for any `Result`. For successes, returns the provided `successStatusCode` (defaults to `200`). For failures, returns the error's `HttpStatusCode`:
+Returns the HTTP status code for any `Result`. For successes, returns the provided `successStatusCode` (defaults to `200`). For failures, returns the HTTP error's `HttpStatusCode`. Passing a local failure throws `InvalidOperationException`.
 
 ```csharp
 if (response is Result result)

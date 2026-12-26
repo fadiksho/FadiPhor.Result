@@ -21,16 +21,13 @@ public class ProtocolTests
   public record NotARequest(string Value);
 
   // Test error type and resolver for protocol integration
-  private record ProtocolTestError(string Code) : Error(Code)
-  {
-    public override int HttpStatusCode => 500;
-  }
+  private record ProtocolTestError() : HttpError("test_code", 500, "Test failure.");
 
   public class ProtocolTestErrorResolver : IErrorPolymorphicResolver
   {
     public IEnumerable<JsonDerivedType> GetDerivedTypes()
     {
-      yield return new JsonDerivedType(typeof(ProtocolTestError), nameof(ProtocolTestError));
+      yield return new JsonDerivedType(typeof(ProtocolTestError), "test_code");
     }
   }
 
@@ -319,7 +316,7 @@ public class ProtocolTests
   }
 
   [Fact]
-  public void AddFadiPhorResultProtocol_ValidationFailureRegisteredAutomatically()
+  public void AddFadiPhorResultProtocol_ValidationErrorRegisteredAutomatically()
   {
     // Arrange
     var services = new ServiceCollection();
@@ -328,7 +325,7 @@ public class ProtocolTests
     var provider = services.BuildServiceProvider();
 
     var options = provider.GetRequiredService<FadiPhorJsonOptions>().SerializerOptions;
-    var failure = new ValidationFailure([new ValidationIssue("Email", "Required")]);
+    var failure = new ValidationError([new ValidationIssue("Email", "Required")]);
     Result<int> result = failure;
 
     // Act
@@ -336,10 +333,10 @@ public class ProtocolTests
     var deserialized = JsonSerializer.Deserialize<Result<int>>(json, options);
 
     // Assert
-    Assert.Contains("\"$type\":\"ValidationFailure\"", json);
+    Assert.Contains("\"code\":\"validation.failed\"", json);
     Assert.NotNull(deserialized);
     var f = Assert.IsType<Failure<int>>(deserialized);
-    Assert.IsType<ValidationFailure>(f.Error);
+    Assert.IsType<ValidationError>(f.Error);
   }
 
   [Fact]
@@ -414,7 +411,7 @@ public class ProtocolTests
     var provider = services.BuildServiceProvider();
 
     var options = provider.GetRequiredService<FadiPhorJsonOptions>().SerializerOptions;
-    var failure = new ValidationFailure([new ValidationIssue("Email", "Required")]);
+    var failure = new ValidationError([new ValidationIssue("Email", "Required")]);
     Result<int> result = failure;
 
     // Act
@@ -422,10 +419,10 @@ public class ProtocolTests
     var deserialized = JsonSerializer.Deserialize<Result<int>>(json, options);
 
     // Assert
-    Assert.Contains("\"$type\":\"ValidationFailure\"", json);
+    Assert.Contains("\"code\":\"validation.failed\"", json);
     Assert.NotNull(deserialized);
     var f = Assert.IsType<Failure<int>>(deserialized);
-    Assert.IsType<ValidationFailure>(f.Error);
+    Assert.IsType<ValidationError>(f.Error);
   }
 
   [Fact]
@@ -439,14 +436,14 @@ public class ProtocolTests
     var provider = services.BuildServiceProvider();
 
     var options = provider.GetRequiredService<FadiPhorJsonOptions>().SerializerOptions;
-    Result<int> result = new ProtocolTestError("test_code");
+    Result<int> result = new ProtocolTestError();
 
     // Act
     var json = JsonSerializer.Serialize(result, options);
     var deserialized = JsonSerializer.Deserialize<Result<int>>(json, options);
 
     // Assert
-    Assert.Contains("\"$type\":\"ProtocolTestError\"", json);
+    Assert.Contains("\"code\":\"test_code\"", json);
     Assert.NotNull(deserialized);
     var f = Assert.IsType<Failure<int>>(deserialized);
     Assert.IsType<ProtocolTestError>(f.Error);

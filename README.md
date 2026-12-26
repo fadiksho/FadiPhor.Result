@@ -14,52 +14,32 @@ Both packages share the same semantic version, driven by Git tags.
 
 ---
 
-## End-to-End Example
+## Error contracts in 0.1.0-preview
 
-Define a domain error and a method that returns `Result<T>`:
+Use `Error` for local failures and `HttpError` for failures returned by HTTP endpoints.
+Give each type a fixed code and a display-safe message. Register custom HTTP errors with the JSON package using that code.
 
 ```csharp
-public record NotFoundError(string EntityId) : Error("not_found")
-{
-    public override int HttpStatusCode => 404;
-    public override string? Message => $"{EntityId} not found";
-}
+public sealed record AccountDisabledError()
+    : HttpError("accounts.disabled", 403, "Sign-in is disabled for this account.");
 
 public Result<User> GetUser(int id)
 {
     var user = repository.Find(id);
-    if (user is null)
-        return new NotFoundError($"user/{id}");
-
-    return user; // implicit conversion to Success<User>
+    if (user is null) return new NotFoundError("User not found.");
+    if (!user.IsActive) return new AccountDisabledError();
+    return user;
 }
 ```
 
-Compose and match at the boundary:
+At the HTTP boundary, serialize the typed result using the configured JSON options and set the response status from `result.GetHttpStatusCode()`.
 
-```csharp
-var result = GetUser(request.Id)
-    .Ensure(u => u.IsActive, () => new Error("user.inactive"))
-    .Bind(u => MapToDto(u));
+### Upgrading from 0.0.x
 
-// Option 1: Use HttpStatusCode for generic mapping
-return result.Match(
-    onSuccess: dto => Ok(dto),
-    onFailure: error => StatusCode(error.HttpStatusCode, new { error.Code, error.Message })
-);
-
-// Option 2: Pattern-match for fine-grained control
-return result.Match(
-    onSuccess: dto => Ok(dto),
-    onFailure: error => error switch
-    {
-        NotFoundError => NotFound(),
-        _ => Problem(detail: error.Code)
-    }
-);
-```
-
----
+- Use `ForbiddenError` for permission denial and `UnauthenticatedError` for missing authentication.
+- Replace `ValidationFailure` with `ValidationError`. Issues now have a machine-readable rule code.
+- Replace public `UnexpectedError` responses with `InternalServerError()`. Log the exception privately.
+- Update both ends of the protocol together. The discriminator is now `error.code` and every serialized error requires a matching `httpStatusCode`. Local failures stay in process.
 
 ## Dependency Direction
 
