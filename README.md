@@ -65,6 +65,21 @@ The design allows introducing additional union states (e.g. `PartialSuccess<T>`)
 
 ---
 
+## Publishing
+
+A push of a version tag such as `v0.1.0-preview` runs [Publish](.github/workflows/publish.yml). MinVer takes the version from the tag. The workflow tests the tagged commit and checks both package filenames before requesting a short-lived publishing key.
+
+Configure [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) for the GitHub repository `fadiksho/FadiPhor.Result`, workflow file `publish.yml`, with the environment field empty. Grant push access for new versions of these existing packages, one ID per line.
+
+```text
+FadiPhor.Result
+FadiPhor.Result.Serialization.Json
+```
+
+Set the repository Actions secret `NUGET_USER` to the NuGet profile name of the policy creator. No long-lived NuGet API key is required.
+
+To retry an existing release after a workflow change, open **Actions → Publish → Run workflow**, select branch `main` and enter the original tag. The workflow checks that the tag points to a commit on main, builds that commit and skips package versions already on NuGet.
+
 ## License
 
 MIT
